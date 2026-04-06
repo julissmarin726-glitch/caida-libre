@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Simulación Caída con Resistencia</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body style="font-family: Arial; text-align: center; background:#eef2f7;">
+
+<h2>Simulación: Caída con resistencia del aire y velocidad terminal</h2>
+
+<!-- CONTROLES -->
+<div style="background:white; padding:15px; border-radius:15px; display:inline-block; box-shadow:0 4px 10px rgba(0,0,0,0.2);">
+
+<b>Masa:</b> <span id="m_val">1</span><br>
+<input type="range" id="masa" min="0.1" max="10" step="0.1" value="1"><br><br>
+
+<b>Resistencia:</b> <span id="k_val">0.5</span><br>
+<input type="range" id="resistencia" min="0.1" max="5" step="0.1" value="0.5"><br><br>
+
+<button onclick="iniciar()">▶️ Iniciar</button>
+<button onclick="pausar()">⏸️ Pausar</button>
+
+</div>
+
+<!-- CONTENIDO -->
+<div style="display:flex; justify-content:center; gap:40px; margin-top:20px;">
+
+<!-- ANIMACIÓN -->
+<div id="area" style="height:350px; width:300px; border-radius:15px; overflow:hidden;
+background: linear-gradient(#87CEEB, white); position:relative; border:2px solid #333;">
+
+<div id="viento" style="position:absolute; width:100%; height:100%; pointer-events:none;"></div>
+
+<div id="paracaidas" style="position:absolute; top:10px; left:50%; transform:translateX(-50%);">
+
+<div style="width:60px; height:30px; background:red; border-radius:50% 50% 0 0;"></div>
+
+<div style="width:20px; height:20px; background:black; border-radius:50%; margin:auto;"></div>
+
+</div>
+
+</div>
+
+<!-- GRÁFICA -->
+<canvas id="grafica" width="400" height="250"></canvas>
+
+</div>
+
+<h3>Velocidad terminal: <span id="v_terminal"></span> m/s</h3>
+
+<!-- TEXTO EXPLICATIVO -->
+<p style="max-width:700px; margin:auto; font-size:14px; line-height:1.6;">
+
+<b>Cuando un objeto cae:</b><br>
+• La gravedad lo acelera hacia abajo.<br>
+• El aire ejerce una fuerza en contra (resistencia).<br>
+• Llega un punto donde ambas fuerzas se equilibran → 
+<b>velocidad constante (terminal)</b>.<br><br>
+
+<b>Modelo matemático (E.D.):</b><br>
+m dv/dt = mg - kv
+
+</p>
+
+<script>
+const g = 9.81;
+const dt = 0.1;
+const t_max = 20;
+
+let intervalo;
+let pausado = false;
+
+function simular(m, k) {
+  let t = [];
+  let v = [];
+  let velocidad = 0;
+
+  for (let i = 0; i < t_max; i += dt) {
+    let dv = (g - (k/m) * velocidad) * dt;
+    velocidad += dv;
+    t.push(i.toFixed(1));
+    v.push(velocidad);
+  }
+
+  return {t, v, v_terminal: (m*g)/k};
+}
+
+let ctx = document.getElementById("grafica").getContext("2d");
+let chart = new Chart(ctx, {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [
+      {label:'Velocidad', data:[], borderColor:'#007bff', tension:0.3},
+      {label:'Terminal', data:[], borderColor:'#28a745', borderDash:[6,6]},
+      {label:'Inicial', data:[], borderColor:'#dc3545', borderDash:[2,2]}
+    ]
+  },
+  options: {responsive:false}
+});
+
+function animar(v_data){
+  let obj = document.getElementById("paracaidas");
+  let area = document.getElementById("area");
+
+  let pos = 10;
+  let i = 0;
+
+  clearInterval(intervalo);
+
+  intervalo = setInterval(()=>{
+    if(pausado) return;
+    if(i>=v_data.length) return;
+
+    pos += v_data[i]*0.15;
+
+    if(pos > area.clientHeight - 80){
+      pos = area.clientHeight - 80;
+    }
+
+    obj.style.top = pos+"px";
+
+    vientoAnimacion();
+
+    i++;
+  },50);
+}
+
+function vientoAnimacion(){
+  let viento = document.getElementById("viento");
+  viento.innerHTML = "";
+
+  for(let i=0;i<5;i++){
+    let linea = document.createElement("div");
+    linea.style.position="absolute";
+    linea.style.width="20px";
+    linea.style.height="2px";
+    linea.style.background="white";
+    linea.style.left=Math.random()*100+"%";
+    linea.style.top=Math.random()*100+"%";
+    linea.style.opacity=0.5;
+    viento.appendChild(linea);
+  }
+}
+
+function actualizar(){
+  let m = parseFloat(document.getElementById("masa").value);
+  let k = parseFloat(document.getElementById("resistencia").value);
+
+  document.getElementById("m_val").innerText = m;
+  document.getElementById("k_val").innerText = k;
+
+  let r = simular(m,k);
+
+  chart.data.labels = r.t;
+  chart.data.datasets[0].data = r.v;
+  chart.data.datasets[1].data = r.v.map(()=>r.v_terminal);
+  chart.data.datasets[2].data = r.v.map(()=>0);
+  chart.update();
+
+  document.getElementById("v_terminal").innerText = r.v_terminal.toFixed(2);
+
+  return r.v;
+}
+
+function iniciar(){
+  pausado = false;
+  let v = actualizar();
+  animar(v);
+}
+
+function pausar(){
+  pausado = true;
+}
+
+document.getElementById("masa").addEventListener("input", actualizar);
+document.getElementById("resistencia").addEventListener("input", actualizar);
+
+actualizar();
+</script>
+
+</body>
+</html>
